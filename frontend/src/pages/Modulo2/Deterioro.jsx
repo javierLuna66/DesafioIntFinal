@@ -11,7 +11,7 @@ import { Line } from 'react-chartjs-2'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js'
 import './Deterioro.css'
 import { supabase } from '../../lib/supabase.js'
-import { sanitizeJson } from '../../lib/utils.js'
+import { sanitizeJson, extraerParametros } from '../../lib/utils.js'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend)
 
@@ -61,14 +61,14 @@ export default function Deterioro() {
       try {
         const { data, error: errDb } = await supabase
           .from('simulacion')
-          .select('escenario(parametros_json)')
+          .select('escenario(parametros_json), ejecucion_metodo(resultado_resumen(valor_json))')
           .eq('id', simulacionIdUrl)
           .single()
 
         if (errDb) throw errDb
 
-        if (data?.escenario?.parametros_json) {
-          const paramsGuardados = data.escenario.parametros_json
+        if (extraerParametros(data)) {
+          const paramsGuardados = extraerParametros(data)
           setParams(paramsGuardados)
           if (escenarioUrl) setTipoSel(escenarioUrl)
           calcular(paramsGuardados)
@@ -179,7 +179,7 @@ export default function Deterioro() {
       if (errEjec) throw new Error(`Ejecución: ${errEjec.message}`)
 
       // UNIMOS LOS DOS RESULTADOS Y LIMPIAMOS EL JSON
-      const valorLimpio = sanitizeJson({ raices: resultadoRaices, sistemas: resultadoSistemas })
+      const valorLimpio = sanitizeJson({ raices: resultadoRaices, sistemas: resultadoSistemas, parametros: params })
       
       const { error: errRes } = await supabase
         .from('resultado_resumen').insert([{ 

@@ -8,7 +8,7 @@ import { Line, Bar } from 'react-chartjs-2'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend } from 'chart.js'
 import './Detencion.css'
 import { supabase } from '../../lib/supabase.js'
-import { sanitizeJson } from '../../lib/utils.js'
+import { sanitizeJson, extraerParametros } from '../../lib/utils.js'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend)
 
@@ -50,14 +50,14 @@ export default function Detencion() {
       try {
         const { data, error: errDb } = await supabase
           .from('simulacion')
-          .select('escenario(parametros_json)')
+          .select('escenario(parametros_json), ejecucion_metodo(resultado_resumen(valor_json))')
           .eq('id', simulacionIdUrl)
           .single()
 
         if (errDb) throw errDb
 
-        if (data?.escenario?.parametros_json) {
-          const paramsGuardados = data.escenario.parametros_json
+        if (extraerParametros(data)) {
+          const paramsGuardados = extraerParametros(data)
           setParams(paramsGuardados)
           if (escenarioUrl) setTipoSel(escenarioUrl)
           calcular(paramsGuardados)
@@ -167,10 +167,10 @@ export default function Detencion() {
       if (errSim) throw new Error(`Simulación: ${errSim.message}`)
 
       const { data: ejec, error: errEjec } = await supabase
-        .from('ejecucion_metodo').insert([{ simulacion_id: sim.id, metodo: 'RK2, RK4, Trapecio, Simpson, Romberg', convergio: true }]).select('id').single()
+        .from('ejecucion_metodo').insert([{ simulacion_id: sim.id, metodo: 'RK2, RK4, Trapecio, Simpson, Romberg', paso: Number(params.h) || null, convergio: true }]).select('id').single()
       if (errEjec) throw new Error(`Ejecución: ${errEjec.message}`)
 
-      const valorLimpio = sanitizeJson(resultado)
+      const valorLimpio = sanitizeJson({ ...resultado, parametros: params })
       const { error: errRes } = await supabase
         .from('resultado_resumen').insert([{ ejecucion_id: ejec.id, valor_json: valorLimpio, referencia: 'Cálculo en vivo' }])
       if (errRes) throw new Error(`Resultado: ${errRes.message}`)

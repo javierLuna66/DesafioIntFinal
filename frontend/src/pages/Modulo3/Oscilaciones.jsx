@@ -9,7 +9,7 @@ import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement
 import './Oscilaciones.css'
 import { supabase } from '../../lib/supabase.js'
 // IMPORTAMOS LA FUNCIÓN SANEADORA (Asegúrate de haberla creado en lib/utils.js)
-import { sanitizeJson } from '../../lib/utils.js' 
+import { sanitizeJson, extraerParametros } from '../../lib/utils.js' 
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend)
 
@@ -54,14 +54,14 @@ export default function Oscilaciones() {
         // Buscamos la simulación para obtener los parámetros del escenario asociado
         const { data, error: errDb } = await supabase
           .from('simulacion')
-          .select('escenario(parametros_json)')
+          .select('escenario(parametros_json), ejecucion_metodo(resultado_resumen(valor_json))')
           .eq('id', simulacionIdUrl)
           .single()
 
         if (errDb) throw errDb
 
-        if (data?.escenario?.parametros_json) {
-          const paramsGuardados = data.escenario.parametros_json
+        if (extraerParametros(data)) {
+          const paramsGuardados = extraerParametros(data)
           
           // Actualizamos los estados
           setParams(paramsGuardados)
@@ -194,6 +194,7 @@ export default function Oscilaciones() {
         .insert([{ 
           simulacion_id: sim.id, 
           metodo: 'RK2, RK4, Trapecio, Simpson, Romberg',
+          paso: Number(params.h) || null,
           convergio: true
         }])
         .select('id')
@@ -201,7 +202,7 @@ export default function Oscilaciones() {
       if (errEjec) throw new Error(`Ejecución: ${errEjec.message}`)
 
       // 3. Resultado Resumen (LIMPIANDO EL JSON DE NaN E INFINITY)
-      const valorLimpio = sanitizeJson(resultado)
+      const valorLimpio = sanitizeJson({ ...resultado, parametros: params })
       const { error: errRes } = await supabase
         .from('resultado_resumen')
         .insert([{ 

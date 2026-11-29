@@ -8,7 +8,7 @@ import { Line } from 'react-chartjs-2'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js'
 import './Sensores.css'
 import { supabase } from '../../lib/supabase.js'
-import { sanitizeJson } from '../../lib/utils.js'
+import { sanitizeJson, extraerParametros } from '../../lib/utils.js'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend)
 
@@ -72,14 +72,14 @@ export default function Sensores() {
       try {
         const { data, error: errDb } = await supabase
           .from('simulacion')
-          .select('escenario(parametros_json)')
+          .select('escenario(parametros_json), ejecucion_metodo(resultado_resumen(valor_json))')
           .eq('id', simulacionIdUrl)
           .single()
 
         if (errDb) throw errDb
 
-        if (data?.escenario?.parametros_json) {
-          const paramsGuardados = data.escenario.parametros_json
+        if (extraerParametros(data)) {
+          const paramsGuardados = extraerParametros(data)
           // Nos aseguramos de mantener el x_eval por defecto si no existe en los guardados
           setParams({ x_eval: 1.5, ...paramsGuardados })
           if (escenarioUrl) setTipoSel(escenarioUrl)
